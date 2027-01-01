@@ -14,10 +14,12 @@ const int WINDOW_HEIGHT = 720;
 const int VIEWPORT_WIDTH = 320;
 const int VIEWPORT_HEIGHT = 240;
 
+SetConfigFlags(ConfigFlags.HighDpiWindow | ConfigFlags.InterlacedHint | ConfigFlags.Msaa4xHint);
+
 InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Raycaster");
 InitAudioDevice();
 DisableCursor();
-//SetTargetFPS(60);
+//SetTargetFPS(120);
 //ToggleFullscreen();
 
 Sound sound = LoadSound("./resources/coin.wav");
@@ -50,25 +52,25 @@ int floorTexH = 64;
 
 SetTextureFilter(texture, TextureFilter.Bilinear);
 
-const float maxDistanceFog = 7f;
+const float maxDistanceFog = 12f;
 var fogColor = Color.Black;
 
 // TODO generate map using backtracking algo
 const int mapWidth = 24;
 const int mapHeight = 12;
 byte[,] map = new byte[mapHeight, mapWidth]{
-  {4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,7,7,7,7,7,7,7,7},
+  {4,4,4,4,4,4,12,4,4,4,4,4,4,4,4,4,7,7,7,7,7,7,7,7},
   {4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7,0,0,0,0,0,0,7},
   {4,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7},
   {4,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,7},
   {4,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,7,0,0,0,0,0,0,7},
-  {4,0,4,0,0,0,0,5,5,5,5,5,5,5,5,5,7,7,0,7,7,7,7,7},
+  {4,0,4,0,0,0,0,5,5,5,0,5,5,5,5,5,7,7,0,7,7,7,7,7},
   {4,0,5,0,0,0,0,5,0,5,0,5,0,5,0,5,7,0,0,0,7,7,7,1},
   {4,0,6,0,0,0,0,5,0,0,0,0,0,0,0,5,7,0,0,0,0,0,0,8},
-  {4,0,7,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,7,7,7,1},
+  {4,0,7,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,7,7,0,1},
   {4,0,8,0,0,0,0,5,0,0,0,0,0,0,0,5,7,0,0,0,0,0,0,8},
   {4,0,0,0,0,0,0,5,0,0,0,0,0,0,0,5,7,0,0,0,7,7,7,1},
-  {4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,7,7,7,7,7,7,7,7}
+  {4,4,4,4,4,11,4,4,4,4,4,4,4,4,4,4,7,7,7,7,7,7,7,7}
 };
 
 double[] perpendicularDistanceBuffer = new double[VIEWPORT_WIDTH];
@@ -84,6 +86,7 @@ const float planeLen = 0.66f;
 float rotationSpeed = 0.002f;
 float soundDistance = 0f;
 double soundAttenuation = 0f;
+float panDebugValue = 0f;
 
 double textureOffsetCeiling = 0f;
 float textureOffsetWall = 0f;
@@ -94,6 +97,12 @@ sprites[0] = new(20f, 10.5f);
 sprites[1] = new(21f, 10.5f);
 
 Vector2 automatedMove = dir;
+
+// debug
+float floorCellX = 0, floorCellY = 0;
+float debugMapX =0, debugMapY =0;
+//
+
 
 while (!WindowShouldClose())
 {
@@ -116,9 +125,10 @@ while (!WindowShouldClose())
     if (IsKeyPressed(KeyboardKey.Five)) shouldRenderSprites = !shouldRenderSprites;
     if (IsKeyPressed(KeyboardKey.Six)) shouldPlayAudioEffect = !shouldPlayAudioEffect;
 
-    float playerMovRadius = 0.25f; // don't allow the player to come too close to the walls TODO extract outside the loop
-    Vector2 right = new Vector2(dir.Y, -dir.X);
+    float playerMovRadius = 0.1f; // don't allow the player to come too close to the walls TODO extract outside the loop
+    Vector2 right = new(dir.Y, -dir.X);
     Vector2 toMove = Vector2.Zero;
+    // TODO Command Pattern for movements
     if (IsKeyDown(KeyboardKey.W)) { toMove += dir; }
     if (IsKeyDown(KeyboardKey.S)) { toMove -= dir; }
     if (IsKeyDown(KeyboardKey.A)) { toMove -= right; }
@@ -180,8 +190,10 @@ while (!WindowShouldClose())
     DrawTexturePro(texture, new Rectangle(0, 0, VIEWPORT_WIDTH, VIEWPORT_HEIGHT), new Rectangle((ACTUAL_SCREEN_WIDTH - VIEWPORT_WIDTH * 3) / 2, 0, VIEWPORT_WIDTH * 3, VIEWPORT_HEIGHT * 3), Vector2.Zero, 0f, Color.White);
 
     DrawFPS(ACTUAL_SCREEN_WIDTH - 120, 10);
-    //DrawText($"soundDistance={soundDistance:F3} soundAttenuation={soundAttenuation:F3}", SCREEN_WIDTH - 300, 30, 12, Color.Green);
-    DrawText($"x={player.X:F3} y={player.Y:F3}", ACTUAL_SCREEN_WIDTH - 100, 30, 12, Color.Green);
+    var lbl = $"soundDistance={soundDistance:F3} soundAttenuation={soundAttenuation:F3} soundPan={panDebugValue:F1}";
+    DrawText(lbl, ACTUAL_SCREEN_WIDTH - MeasureText(lbl, 12) - 10, 30, 12, Color.Green);
+    DrawText($"x={player.X:F3} y={player.Y:F3}", ACTUAL_SCREEN_WIDTH - 100, 60, 12, Color.Green);
+    DrawText($"MapX={debugMapX:F3} MapY={debugMapY:F3}", ACTUAL_SCREEN_WIDTH - 180, 90, 12, Color.Green);
     EndDrawing();
 }
 
@@ -263,15 +275,93 @@ void RenderSprites()
 
 void UpdateSoundPosition()
 {
-    // TODO need more realistic function and also add attenuation based on raycasting for wall inbetween
+    // just one sound for now
+    // TODO need more realistic function for attenuation
     // TODO need code for sound pan
-    var maxDistance = 8f;
-    Vector2 soundLocation = new Vector2(20f, 10.5f);
-    var directDistance = (player - soundLocation).Length();
-    soundDistance = directDistance;
-    float attenuation = 1 - MathF.Pow(MathF.Min((float)directDistance, maxDistance) / maxDistance, 2);
+    var maxDistance = 18f;
+    Vector2 soundLocation = new(20f, 10.5f);
+    float attenuation = 0f;
 
+    Vector2 vectorPlayerToSound = soundLocation - player;
+
+    var directDistance = vectorPlayerToSound.Length();
+    soundDistance = directDistance;
+
+    int count = 0;
+    if (directDistance <= maxDistance)
+    {
+        // Amanatides-Woo
+        var deltaVector = soundLocation - player;
+        int mapX = (int)player.X, mapY = (int)player.Y;
+
+        int stepX = (deltaVector.X > 0) ? 1 : -1;
+        int stepY = (deltaVector.Y > 0) ? 1 : -1;
+        float tDeltaX = (deltaVector.X != 0) ? MathF.Abs(1 / deltaVector.X) : 1e30f;
+        float tDeltaY = (deltaVector.Y != 0) ? MathF.Abs(1 / deltaVector.Y) : 1e30f;
+        float tMaxX, tMaxY;
+        if (deltaVector.X > 0)
+        {
+            tMaxX = (mapX + 1 - player.X) / deltaVector.X;
+        }
+        else if (deltaVector.X < 0)
+        {
+            tMaxX = (mapX - player.X) / deltaVector.X;
+        }
+        else
+        {
+            tMaxX = 1e30f;
+        }
+
+        if (deltaVector.Y > 0)
+        {
+            tMaxY = (mapY + 1 - player.Y) / deltaVector.Y;
+        }
+        else if (deltaVector.Y < 0)
+        {
+            tMaxY = (mapY - player.Y) / deltaVector.Y;
+        }
+        else
+        {
+            tMaxY = 1e30f;
+        }
+
+       
+        bool hit = false;
+        while (!hit)
+        {
+            if (!Free(mapX, mapY)) count++;
+
+            if (mapX == (int)soundLocation.X && mapY == (int)soundLocation.Y) hit = true; // TODO better ending here
+
+            if (tMaxX < tMaxY)
+            {
+                mapX = mapX + stepX;
+                tMaxX = tMaxX + tDeltaX;
+            }
+            else if (tMaxX > tMaxY)
+            {
+                mapY = mapY + stepY;
+                tMaxY = tMaxY + tDeltaY;
+            }
+            else
+            {
+                mapX = mapX + stepX;
+                mapY = mapY + stepY;
+                tMaxX = tMaxX + tDeltaX;
+                tMaxY = tMaxY + tDeltaY;
+            }
+        }
+    }
+
+    float cross = vectorPlayerToSound.X * dir.Y - vectorPlayerToSound.Y * dir.X;
+    float pan = directDistance > 0.0001f ? cross / directDistance : 0f;
+    panDebugValue = pan;
+
+    float distanceFactor = 1 - MathF.Pow(MathF.Min(directDistance, maxDistance) / maxDistance, 2);
+    float wallFactor = MathF.Pow(0.5f, count);
+    attenuation = distanceFactor * wallFactor;
     soundAttenuation = attenuation;
+    SetSoundPan(sound, pan);
     SetSoundVolume(sound, attenuation);
 }
 
@@ -281,7 +371,17 @@ bool TryMove(Vector2 delta, float radius)
     if (delta.X != 0)
     {
         float edgeX = player.X + delta.X + Math.Sign(delta.X) * radius;
-        if (Free(edgeX, player.Y - radius) && Free(edgeX, player.Y + radius))
+        if (IsPortalInput(edgeX, player.Y - radius) && IsPortalInput(edgeX, player.Y + radius))
+        {
+            var (x, y) = GetPortalOutput(12);
+            player.X = x + player.X - MathF.Truncate(player.X);// + delta.X;
+            player.Y = y + player.Y - MathF.Truncate(player.Y);
+            if (player.Y >= 12f)
+            {
+                int a = 0;
+            }
+        }
+        else if (Free(edgeX, player.Y - radius) && Free(edgeX, player.Y + radius))
             player.X += delta.X;
         else
             blocked = true;
@@ -290,7 +390,17 @@ bool TryMove(Vector2 delta, float radius)
     if (delta.Y != 0)
     {
         float edgeY = player.Y + delta.Y + Math.Sign(delta.Y) * radius;
-        if (Free(player.X - radius, edgeY) && Free(player.X + radius, edgeY))
+        if (IsPortalInput(player.X - radius, edgeY) && IsPortalInput(player.X + radius, edgeY)) 
+        {
+            var (x, y) = GetPortalOutput(12);
+            player.X = x + player.X - MathF.Truncate(player.X);
+            player.Y = y + player.Y - MathF.Truncate(player.Y);// +delta.Y;
+            if (player.Y >= 12f)
+            {
+                int a = 0;
+            }
+        }
+        else if (Free(player.X - radius, edgeY) && Free(player.X + radius, edgeY))
             player.Y += delta.Y;
         else
             blocked = true;
@@ -333,6 +443,13 @@ void RenderFloorAndCeiling(double dt)
             int cellX = (int)floorX;
             int cellY = (int)floorY;
 
+            floorCellX = cellX;
+            floorCellY = cellY;
+            //if ((int)player.X == 5 && (int)player.Y == 5)
+            //{
+            //    cellY -= 1;
+            //}
+
             floorX += floorStepX;
             floorY += floorStepY;
 
@@ -343,12 +460,13 @@ void RenderFloorAndCeiling(double dt)
 
             var textureFllor = y < horizon ? textureColors3 : textureColors2;
 
-            if (y > horizon)
-            {
-                if ((cellX + cellY) % 2 == 0)
-                    textureFllor = textureColors1;
+            // floor mosaic
+            //if (y > horizon)
+            //{
+            //    if ((cellX + cellY) % 2 == 0)
+            //        textureFllor = textureColors1;
 
-            }
+            //}
 
             int tx = (int)(floorX * floorTexW) & (floorTexW - 1);   // if text are 64x64 only
             int ty = (int)(floorY * floorTexH) & (floorTexH - 1);
@@ -420,6 +538,8 @@ void RenderWalls()
         // dda
         while (hit == 0)
         {
+            
+
             if (sideDistX < sideDistY)
             {
                 sideDistX += deltaDistX;
@@ -433,7 +553,17 @@ void RenderWalls()
                 side = 1;
             }
 
-            if (MapAt(mapX, mapY) > 0) hit = 1;
+            debugMapX = mapX;
+            debugMapY = mapY;
+
+            // portals !
+            if (MapAt(mapX, mapY) == 11)
+            {
+                var (portalOutX, portalOutY) = GetPortalOutput(12);
+                mapX = portalOutX;
+                mapY = portalOutY  - 1;  // the sign depends on the output direction vector
+            }
+            else if (MapAt(mapX, mapY) > 0) hit = 1;
         }
 
         if (side == 0) wallDistance = (sideDistX - deltaDistX); else wallDistance = (sideDistY - deltaDistY);
@@ -497,8 +627,29 @@ void RenderWalls()
 
 bool Free(float x, float y) => MapAt((int)x, (int)y) == 0;
 
+bool IsPortalInput(float x, float y)
+{
+    return MapAt((int)x, (int)y) == 11;
+}
+
 // map is stored as [row, col] with row 0 at the top, y points up
-byte MapAt(int x, int y) => map[mapHeight - 1 - y, x];
+byte MapAt(int x, int y)
+{
+    if (y >= mapHeight) return 1; // this is a hack to make it going backwards into the portal work
+    return map[mapHeight - 1 - y, x];
+}
+
+(int x, int y) GetPortalOutput(int portalTag)
+{
+    for(int i = 0; i < mapWidth; i++)
+        for (int j = 0; j < mapHeight; j++)
+        {
+            if (map[j, i] == portalTag) 
+                return (i, mapHeight - 1 - j);
+        }
+
+    return (-1, -1);
+}
 
 Color[] ToColorArray(Image img)
 {
